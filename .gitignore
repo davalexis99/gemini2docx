@@ -1,0 +1,16 @@
+venv/
+__pycache__/
+*.pyc
+.playwright-mcp/
+*.docx
+*.pdf
+*.png
+equation_verify.html
+mathjax_verify.png
+output_mammoth.html
+output.png
+screenshot_*.png
+test_*.md
+test_*.docx
+test_*.pdf
+test_*.png

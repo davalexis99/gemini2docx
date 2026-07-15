@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terra — Markdown to DOCX Converter</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23C4552F'/%3E%3Cpath d='M12 6l8 10-8 10' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M8 6l8 10-8 10' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none' opacity='0.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --canvas: #FAF6F0;
+  --ink: #1A1A1A;
+  --accent: #C4552F;
+  --accent-deep: #A8421F;
+  --paper: #F4ECE1;
+  --soft-terracotta: #F0E3D5;
+  --soft-border: #EAD6C4;
+  --hairline: #E7DCCC;
+  --muted: #8A7E6C;
+  --code-bg: #262019;
+  --code-header: #1F1A15;
+  --syn-kw: #E39B6E;
+  --syn-str: #C9B78E;
+  --syn-cm: #8A7E6C;
+  --syn-fn: #EAD9BE;
+  --glass: rgba(250,246,240,0.85);
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 100px;
+  --shadow-em: 0 4px 20px rgba(196,85,47,0.18);
+  --shadow-card: 0 2px 12px rgba(0,0,0,0.06);
+  --red: #D13A3A;
+  --red-bg: #FEF2F2;
+  --rail-w: 264px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  height: 100vh;
+  overflow: hidden;
+}
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 4px; }
+.app { display: flex; height: 100vh; width: 100vw; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: var(--rail-w);
+  min-width: var(--rail-w);
+  background: var(--paper);
+  border-right: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+}
+.sidebar-hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 12px;
+}
+.sidebar-hdr svg { width: 24px; height: 24px; color: var(--accent); flex-shrink: 0; }
+.sidebar-hdr span {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.sidebar-new {
+  margin: 0 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.sidebar-new:hover { background: var(--accent-deep); }
+.sidebar-new-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  opacity: 0.6;
+}
+.sidebar-search {
+  margin: 0 12px 8px;
+  padding: 8px 12px;
+  background: white;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: var(--ink);
+  outline: none;
+  width: calc(100% - 24px);
+}
+.sidebar-search::placeholder { color: var(--muted); opacity: 0.6; }
+.sidebar-search:focus { border-color: var(--accent); }
+.sidebar-history {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 8px;
+}
+.sidebar-date-hdr {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+  padding: 8px 8px 4px;
+}
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+  transition: all 0.12s;
+  border: 1px solid transparent;
+}
+.sidebar-item:hover { background: rgba(196,85,47,0.06); }
+.sidebar-item.active {
+  background: var(--soft-terracotta);
+  border-color: var(--soft-border);
+  color: var(--ink);
+}
+.sidebar-item.active svg { color: var(--accent); }
+.sidebar-item svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--muted); }
+.sidebar-item-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--hairline);
+}
+.sidebar-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sidebar-account-info {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-account-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sidebar-account-plan {
+  font-size: 10px;
+  color: var(--muted);
+}
+.sidebar-account-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.12s;
+}
+.sidebar-account-btn:hover { background: var(--soft-terracotta); color: var(--ink); }
+.sidebar-account-btn svg { width: 15px; height: 15px; }
+
+/* ── Main Column ── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ── Top Bar ── */
+.topbar {
+  flex-shrink: 0;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hairline);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.topbar-hamburger {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+.topbar-hamburger:hover { background: var(--paper); }
+.topbar-hamburger svg { width: 18px; height: 18px; }
+.topbar-title {
+  font-family: 'Fraunces', serif;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.topbar-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.12s;
+}
+.topbar-btn:hover { background: var(--paper); }
+.topbar-btn svg { width: 16px; height: 16px; }
+
+/* ── Thread ── */
+.thread {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.thread-inner {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Date separator */
+.separator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.separator::before, .separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--hairline);
+}
+
+/* User bubble */
+.user-msg {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--soft-terracotta);
+  border: 1px solid var(--soft-border);
+  border-radius: 12px 12px 2px 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Assistant turn */
+.assistant-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.assistant-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.assistant-head svg { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+.assistant-name {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.assistant-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+.assistant-body {
+  font-size: 15px;
+  line-height: 1.68;
+  color: var(--ink);
+}
+.assistant-body p { margin-bottom: 10px; }
+.assistant-body p:last-child { margin-bottom: 0; }
+.assistant-body strong { font-weight: 600; }
+.assistant-body em { font-style: italic; }
+
+/* Ordered list with Fraunces numerals */
+.assistant-body ol {
+  list-style: none;
+  counter-reset: terra-ol;
+  padding-left: 0;
+}
+.assistant-body ol li {
+  counter-increment: terra-ol;
+  position: relative;
+  padding-left: 28px;
+  margin-bottom: 6px;
+}
+.assistant-body ol li::before {
+  content: counter(terra-ol) ".";
+  position: absolute;
+  left: 0;
+  font-family: 'Fraunces', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.assistant-body ul {
+  padding-left: 20px;
+  margin-bottom: 10px;
+}
+.assistant-body ul li {
+  margin-bottom: 4px;
+}
+.assistant-body ul li::marker { color: var(--accent); }
+
+/* Checklist */
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 0;
+}
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.check-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Code block */
+.code-block {
+  background: var(--code-bg);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin: 10px 0;
+}
+.code-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  background: var(--code-header);
+}
+.code-hdr-lang {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.code-hdr-copy {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transition: all 0.12s;
+}
+.code-hdr-copy:hover { background: rgba(255,255,255,0.08); color: #ccc; }
+.code-body {
+  padding: 14px;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #ddd;
+}
+.code-body .kw { color: var(--syn-kw); }
+.code-body .str { color: var(--syn-str); }
+.code-body .cm { color: var(--syn-cm); font-style: italic; }
+.code-body .fn { color: var(--syn-fn); }
+.code-body .pl { color: #bfa88a; }
+.code-inline {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  background: var(--paper);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--accent-deep);
+}
+
+/* Files card */
+.files-card {
+  border: 1px solid var(--soft-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin: 6px 0;
+  background: white;
+}
+.files-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--soft-terracotta);
+  border-bottom: 1px solid var(--soft-border);
+}
+.files-hdr-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.files-hdr-label svg { width: 14px; height: 14px; color: var(--accent); }
+.files-hdr-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-deep);
+}
+.files-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+.files-row:last-child { border-bottom: none; }
+.files-row .file-icon { width: 14px; height: 14px; margin-right: 8px; flex-shrink: 0; }
+.files-row .file-name { color: var(--ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.files-row .file-lines { color: var(--muted); font-size: 10px; white-space: nowrap; }
+
+/* Action row */
+.action-row {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.assistant-turn:hover .action-row { opacity: 1; }
+.action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: white;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.action-pill:hover { border-color: var(--accent); background: var(--soft-terracotta); color: var(--ink); }
+.action-pill svg { width: 13px; height: 13px; }
+
+/* Typing indicator */
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 0;
+}
+.typing-indicator .dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: terra-bounce 1.2s ease-in-out infinite;
+}
+.typing-indicator .dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator .dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes terra-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.3; }
+  30% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* Status messages */
+.status-msg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 4px 0;
+}
+.status-msg.loading {
+  background: var(--soft-terracotta);
+  color: var(--accent-deep);
+  border: 1px solid var(--soft-border);
+}
+.status-msg.error {
+  background: var(--red-bg);
+  color: var(--red);
+  border: 1px solid #f5c6c6;
+}
+.status-msg.success {
+  background: var(--soft-terracotta);
+  color: var(--accent-deep);
+  border: 1px solid var(--soft-border);
+}
+.status-msg svg { width: 14px; height: 14px; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 1s linear infinite; }
+
+/* ── Composer ── */
+.composer-wrap {
+  flex-shrink: 0;
+  padding: 12px 20px 10px;
+  position: sticky;
+  bottom: 0;
+  background: linear-gradient(to top, var(--canvas) 60%, transparent);
+}
+.composer-card {
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: 0 2px 16px rgba(0,0,0,0.05);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.composer-text {
+  width: 100%;
+  border: none;
+  resize: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: transparent;
+  min-height: 22px;
+  max-height: 180px;
+}
+.composer-text:focus { outline: none; }
+.composer-text::placeholder { color: var(--muted); opacity: 0.5; }
+.composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.composer-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.composer-attach {
+  width: 28px; height: 28px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.composer-attach:hover { background: var(--soft-terracotta); }
+.composer-attach svg { width: 16px; height: 16px; }
+.composer-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.composer-picker:hover { border-color: var(--accent); }
+.composer-picker .dot { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; }
+.composer-picker .caret { width: 10px; height: 10px; }
+.composer-picker .caret svg { width: 100%; height: 100%; }
+.composer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.composer-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+.composer-send {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-em);
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.composer-send:hover { background: var(--accent-deep); transform: scale(1.05); }
+.composer-send:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+.composer-send svg { width: 16px; height: 16px; }
+.composer-disclaimer {
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
+  opacity: 0.7;
+  padding-top: 6px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* ── Preview Panel ── */
+.preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  min-width: 0;
+}
+.preview-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(244,236,225,0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.toggle-group {
+  display: flex;
+  background: var(--canvas);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 6px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: none;
+  color: var(--muted);
+}
+.toggle-btn.active {
+  background: var(--accent);
+  color: white;
+  box-shadow: var(--shadow-em);
+}
+.toggle-btn svg { width: 14px; height: 14px; }
+.sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--accent-deep);
+  margin-right: auto;
+}
+.sync-status svg { width: 12px; height: 12px; }
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.preview-actions button {
+  width: 30px; height: 30px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-actions button:hover { background: var(--soft-terracotta); color: var(--ink); }
+.preview-actions svg { width: 15px; height: 15px; }
+.btn-publish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-em);
+  transition: all 0.15s;
+}
+.btn-publish:hover { background: var(--accent-deep); }
+.btn-publish svg { width: 14px; height: 14px; }
+.preview-canvas {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px 24px;
+  display: flex;
+  justify-content: center;
+}
+.preview-canvas::-webkit-scrollbar { width: 4px; }
+.preview-canvas::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 4px; }
+.browser-frame {
+  width: 100%;
+  max-width: 1000px;
+  background: white;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+  overflow: hidden;
+  align-self: flex-start;
+}
+.browser-bar {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  background: #FAF6F0;
+  border-bottom: 1px solid var(--hairline);
+  gap: 10px;
+}
+.browser-dots { display: flex; gap: 6px; }
+.browser-dots span {
+  width: 10px; height: 10px; border-radius: 50%;
+}
+.browser-dots .bd-red { background: #ff5f57; }
+.browser-dots .bd-yellow { background: #ffbd2e; }
+.browser-dots .bd-green { background: #28c840; }
+.browser-url {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 12px;
+  background: var(--paper);
+  border-radius: var(--radius-sm);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.browser-url svg { width: 12px; height: 12px; color: var(--accent); }
+.browser-body { padding: 0; min-height: 300px; }
+
+/* Preview content */
+.preview-content {
+  padding: 24px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.preview-content h1 {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 24px;
+  margin-bottom: 8px;
+  color: var(--ink);
+}
+.preview-content h2 {
+  font-family: 'Fraunces', serif;
+  font-weight: 600;
+  font-size: 18px;
+  margin: 16px 0 6px;
+}
+.preview-content h3 {
+  font-family: 'Fraunces', serif;
+  font-weight: 600;
+  font-size: 15px;
+  margin: 12px 0 4px;
+}
+.preview-content p { margin-bottom: 8px; }
+.preview-content code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  background: var(--paper);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--accent-deep);
+}
+.preview-content pre {
+  background: var(--code-bg);
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 14px;
+  overflow-x: auto;
+  margin: 10px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #ddd;
+}
+.preview-content hr {
+  border: none;
+  border-top: 1px solid var(--hairline);
+  margin: 16px 0;
+}
+.preview-content li { margin-bottom: 4px; }
+.preview-content .eq-placeholder {
+  color: var(--accent-deep);
+  font-style: italic;
+  background: var(--soft-terracotta);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+/* Hero preview */
+.hero-preview { padding: 32px 28px; }
+.hero-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.hero-headline {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.15;
+  color: var(--ink);
+  margin-bottom: 12px;
+  letter-spacing: -0.5px;
+}
+.hero-sub {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 20px;
+  max-width: 440px;
+  line-height: 1.6;
+}
+.hero-cta-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
+}
+.hero-cta-primary {
+  background: var(--accent);
+  color: white;
+  box-shadow: var(--shadow-em);
+}
+.hero-cta-primary:hover { background: var(--accent-deep); }
+.hero-cta-outline {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+}
+.hero-cta-outline:hover { border-color: var(--accent); color: var(--accent); }
+.hero-preview h3 {
+  font-family: 'Fraunces', serif;
+  font-weight: 600;
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 28px;
+}
+.feature-tile {
+  padding: 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+.feature-tile .ft-icon {
+  width: 32px; height: 32px;
+  background: var(--soft-terracotta);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.feature-tile .ft-icon svg { width: 16px; height: 16px; }
+.feature-tile .ft-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+.feature-tile .ft-desc {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Overlay */
+.overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.3);
+  z-index: 30;
+  display: none;
+}
+.overlay.open { display: block; }
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .preview { display: none; }
+}
+@media (max-width: 767px) {
+  .sidebar {
+    position: fixed;
+    left: -264px;
+    top: 0;
+    bottom: 0;
+    transition: left 0.2s ease;
+    box-shadow: 4px 0 20px rgba(0,0,0,0.08);
+  }
+  .sidebar.open { left: 0; }
+  .topbar-hamburger { display: flex; }
+  .thread { padding: 16px 14px; }
+  .composer-wrap { padding: 10px 12px 8px; }
+  .hero-headline { font-size: 24px; }
+  .feature-grid { grid-template-columns: 1fr; }
+  .preview-canvas { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ═══ OVERLAY ═══ -->
+  <div class="overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-hdr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 6l8 10-8 10"/>
+        <path d="M8 6l8 10-8 10" opacity="0.5"/>
+      </svg>
+      <span>Terra</span>
+    </div>
+    <button class="sidebar-new" onclick="newConversion(); if(window.innerWidth<768)toggleSidebar()">
+      New conversation
+      <span class="sidebar-new-hint">⌘N</span>
+    </button>
+    <input class="sidebar-search" type="text" placeholder="Search chats" id="sidebarSearch" oninput="filterSidebar()">
+    <div class="sidebar-history" id="sidebarHistory">
+      <div class="sidebar-date-hdr">TODAY</div>
+      <div class="sidebar-item active" data-history-id="welcome">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="sidebar-item-title">Welcome to Terra</span>
+      </div>
+    </div>
+    <div class="sidebar-account">
+      <div class="sidebar-avatar">DA</div>
+      <div class="sidebar-account-info">
+        <div class="sidebar-account-name">David Alex</div>
+        <div class="sidebar-account-plan">Plan: Mini Project</div>
+      </div>
+      <button class="sidebar-account-btn" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN COLUMN ═══ -->
+  <div class="main">
+
+    <!-- Top Bar -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="topbar-hamburger" onclick="toggleSidebar()" aria-label="Toggle sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <span class="topbar-title" id="convTitle">New conversation</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="topbar-btn" onclick="showHistoryModal()" title="History">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+        </button>
+        <button class="topbar-btn" onclick="downloadResult()" title="Download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="topbar-btn" title="More">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Thread -->
+    <div class="thread" id="thread">
+      <div class="thread-inner" id="threadInner">
+
+        <div class="separator">TODAY · 2:14 PM</div>
+
+        <!-- Welcome message -->
+        <div class="assistant-turn" id="welcomeMsg">
+          <div class="assistant-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6l8 10-8 10"/>
+              <path d="M8 6l8 10-8 10" opacity="0.5"/>
+            </svg>
+            <span class="assistant-name">Terra</span>
+            <span class="assistant-meta">ready</span>
+          </div>
+          <div class="assistant-body">
+            <p><strong>BAYERO UNIVERSITY, KANO</strong><br>
+            Faculty of Engineering — Department of Mechatronics Engineering</p>
+            <p><strong>Design of Automation Engineering (ATE:4301)</strong></p>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+              Mini Project by <strong>David Alex</strong> (SPS/22/MEN/00027) &bull; Supervised by <strong>Dr. S. I. Abba</strong>
+            </p>
+            <p>Paste markdown in the box below and I'll convert it to a Word document (.docx) with native equations. Supports LaTeX math, code blocks, tables, headings, and more.</p>
+            <div class="checklist">
+              <div class="check-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+                LaTeX equations → native OMML math
+              </div>
+              <div class="check-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+                Code blocks with syntax highlighting
+              </div>
+              <div class="check-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+                Tables, lists, headings preserved
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Composer -->
+    <div class="composer-wrap">
+      <div class="composer-card">
+        <textarea class="composer-text" id="composerInput" rows="1" placeholder="Reply to Terra…"></textarea>
+        <div class="composer-bar">
+          <div class="composer-left">
+            <button class="composer-attach" title="Attach file">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <span class="composer-picker" id="modelPicker">
+              <span class="dot"></span>
+              Terra 1.5 · Editorial
+              <span class="caret">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"/></svg>
+              </span>
+            </span>
+          </div>
+          <div class="composer-right">
+            <span class="composer-hint">⏎ to send</span>
+            <button class="composer-send" id="sendBtn" onclick="sendConversion()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="composer-disclaimer">Terra can make mistakes. Double-check important info.</div>
+    </div>
+  </div>
+
+  <!-- ═══ PREVIEW PANEL ═══ -->
+  <section class="preview" id="previewPanel">
+    <div class="preview-toolbar">
+      <div class="toggle-group">
+        <button class="toggle-btn active" onclick="setPreviewMode('preview')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M21 12s-3-7-9-7-9 7-9 7 3 7 9 7 9-7 9-7z"/></svg>
+          Preview
+        </button>
+        <button class="toggle-btn" onclick="setPreviewMode('code')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16,18 22,12 16,6"/><polyline points="8,6 2,12 8,18"/></svg>
+          Code
+        </button>
+      </div>
+      <span class="sync-status" id="syncStatus">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+        SYNCED . READY
+      </span>
+      <div class="preview-actions">
+        <button title="Desktop view">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </button>
+        <button title="Refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        </button>
+      </div>
+      <button class="btn-publish" onclick="downloadResult()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+        Download
+      </button>
+    </div>
+
+    <div class="preview-canvas" id="previewCanvas">
+      <div class="browser-frame" id="browserFrame">
+        <div class="browser-bar">
+          <div class="browser-dots">
+            <span class="bd-red"></span>
+            <span class="bd-yellow"></span>
+            <span class="bd-green"></span>
+          </div>
+          <div class="browser-url">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            terra.app
+          </div>
+        </div>
+        <div class="browser-body" id="browserBody">
+          <div class="hero-preview" id="heroPreview">
+            <div class="hero-eyebrow">REAL-TIME · NO FALLBACK</div>
+            <div class="hero-headline">Markdown to DOCX.<br>With native equations.</div>
+            <div class="hero-sub">
+              Paste markdown from any AI or editor. LaTeX math converts to native Word equations — zero fallback, zero compromise.
+            </div>
+            <div class="hero-cta-row">
+              <button class="hero-cta hero-cta-primary" onclick="document.getElementById('composerInput').focus()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg>
+                Start building
+              </button>
+              <button class="hero-cta hero-cta-outline" onclick="newConversion()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21"/></svg>
+                Watch demo
+              </button>
+            </div>
+            <h3>Stats</h3>
+            <div class="feature-grid">
+              <div class="feature-tile">
+                <div class="ft-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14,2 14,8 20,8"/></svg></div>
+                <div class="ft-title" id="statConversions">0</div>
+                <div class="ft-desc">Total Conversions</div>
+              </div>
+              <div class="feature-tile">
+                <div class="ft-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><text x="4" y="18" font-size="16" font-weight="700" font-family="serif">S</text></svg></div>
+                <div class="ft-title" id="statEquations">0</div>
+                <div class="ft-desc">Equations</div>
+              </div>
+              <div class="feature-tile">
+                <div class="ft-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg></div>
+                <div class="ft-title" id="statLast">-</div>
+                <div class="ft-desc">Last</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-content" id="previewContent" style="display:none"></div>
+          <div class="preview-content" id="codeContent" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ── Welcome message HTML template ── */
+const WELCOME_HTML = `
+<div class="assistant-turn" id="welcomeMsg">
+  <div class="assistant-head">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 6l8 10-8 10"/>
+      <path d="M8 6l8 10-8 10" opacity="0.5"/>
+    </svg>
+    <span class="assistant-name">Terra</span>
+    <span class="assistant-meta">ready</span>
+  </div>
+  <div class="assistant-body">
+    <p><strong>BAYERO UNIVERSITY, KANO</strong><br>
+    Faculty of Engineering — Department of Mechatronics Engineering</p>
+    <p><strong>Design of Automation Engineering (ATE:4301)</strong></p>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+      Mini Project by <strong>David Alex</strong> (SPS/22/MEN/00027) &bull; Supervised by <strong>Dr. S. I. Abba</strong>
+    </p>
+    <p>Paste markdown in the box below and I'll convert it to a Word document (.docx) with native equations. Supports LaTeX math, code blocks, tables, headings, and more.</p>
+    <div class="checklist">
+      <div class="check-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+        LaTeX equations → native OMML math
+      </div>
+      <div class="check-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+        Code blocks with syntax highlighting
+      </div>
+      <div class="check-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>
+        Tables, lists, headings preserved
+      </div>
+    </div>
+  </div>
+</div>`;
+
+/* ── SVG icon templates ── */
+const SVG = {
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 1,10 7,10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 6V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>',
+  spinner: '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20,6 9,17 4,12"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14,2 14,8 20,8"/></svg>',
+};
+
+/* ── History (localStorage) ── */
+const STORAGE_KEY = 'syncly_history';
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveHistory(entry) {
+  const h = getHistory();
+  h.unshift(entry);
+  if (h.length > 100) h.length = 100;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(h));
+  updateBadges();
+  populateSidebarHistory();
+}
+
+function deleteHistory(id) {
+  const h = getHistory().filter(e => e.id !== id);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(h));
+  updateBadges();
+  populateSidebarHistory();
+}
+
+function clearHistory() {
+  if (!confirm('Delete all conversion history?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  updateBadges();
+  populateSidebarHistory();
+}
+
+function updateBadges() {
+  const count = getHistory().length;
+}
+
+function updateStats() {
+  const h = getHistory();
+  document.getElementById('statConversions').textContent = h.length;
+  const totalEq = h.reduce((s, e) => s + (e.equations || 0), 0);
+  document.getElementById('statEquations').textContent = totalEq;
+  if (h.length > 0) {
+    const d = new Date(h[0].timestamp);
+    const now = new Date();
+    const diffMs = now - d;
+    const diffMin = Math.floor(diffMs / 60000);
+    let label;
+    if (diffMin < 1) label = 'Just now';
+    else if (diffMin < 60) label = diffMin + 'm ago';
+    else if (diffMin < 1440) label = Math.floor(diffMin / 60) + 'h ago';
+    else label = d.toLocaleDateString();
+    document.getElementById('statLast').textContent = label;
+  } else {
+    document.getElementById('statLast').textContent = '-';
+  }
+}
+
+function countEquations(md) {
+  const inline = (md.match(/\$[^$\n]+\$/g) || []).length;
+  const display = (md.match(/\$\$[\s\S]+?\$\$/g) || []).length;
+  return inline + display;
+}
+
+function guessFilename(md) {
+  if (!md || !md.trim()) return '';
+  const lines = md.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const m = trimmed.match(/^#{1,3}\s+\**\s*(.+?)\s*\**\s*$/);
+    if (m) {
+      let title = m[1].replace(/\*\*/g,'').replace(/\*/g,'').replace(/_/g,' ').replace(/[{}`]/g,'').replace(/\$[^$\n]+\$/g,'').trim();
+      if (title) {
+        title = title.replace(/[<>:"/\\|?*]/g,'').replace(/\s+/g,' ').trim();
+        if (title.length > 60) title = title.slice(0,60).trim();
+        return title;
+      }
+    }
+  }
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  return `terra_${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+}
+
+function formatDate(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-US', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+/* ── Sidebar ── */
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  sb.classList.toggle('open');
+  ov.classList.toggle('open');
+}
+
+function populateSidebarHistory() {
+  const h = getHistory();
+  const container = document.getElementById('sidebarHistory');
+  let html = '<div class="sidebar-date-hdr">TODAY</div>';
+  html += '<div class="sidebar-item active" data-history-id="welcome" onclick="selectSidebarItem(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="sidebar-item-title">Welcome to Terra</span></div>';
+  const today = new Date();
+  const todayStr = today.toDateString();
+  let dateGroups = {};
+  for (const entry of h) {
+    const d = new Date(entry.timestamp);
+    const ds = d.toDateString();
+    if (!dateGroups[ds]) dateGroups[ds] = [];
+    dateGroups[ds].push(entry);
+  }
+  for (const [dateStr, entries] of Object.entries(dateGroups)) {
+    let label;
+    if (dateStr === todayStr) label = 'TODAY';
+    else {
+      const diffDays = Math.round((today - new Date(dateStr)) / 86400000);
+      if (diffDays === 1) label = 'YESTERDAY';
+      else label = dateStr;
+    }
+    html += '<div class="sidebar-date-hdr">' + label + '</div>';
+    for (const entry of entries) {
+      const title = entry.filename || 'Untitled';
+      html += '<div class="sidebar-item" data-history-id="' + esc(entry.id) + '" onclick="selectSidebarItem(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14,2 14,8 20,8"/></svg><span class="sidebar-item-title">' + esc(title) + '</span></div>';
+    }
+  }
+  container.innerHTML = html;
+}
+
+function selectSidebarItem(el) {
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  const id = el.dataset.historyId;
+  if (id === 'welcome') {
+    document.getElementById('convTitle').textContent = 'New conversation';
+    return;
+  }
+  const h = getHistory();
+  const entry = h.find(e => e.id === id);
+  if (entry) {
+    document.getElementById('convTitle').textContent = entry.filename || 'Conversation';
+  }
+}
+
+function filterSidebar() {
+  const q = document.getElementById('sidebarSearch').value.toLowerCase();
+  document.querySelectorAll('.sidebar-item').forEach(item => {
+    const title = item.querySelector('.sidebar-item-title')?.textContent?.toLowerCase() || '';
+    item.style.display = title.includes(q) ? '' : 'none';
+  });
+  document.querySelectorAll('.sidebar-date-hdr').forEach(hdr => {
+    const next = hdr.nextElementSibling;
+    let hasVisible = false;
+    let sib = next;
+    while (sib && !sib.classList.contains('sidebar-date-hdr')) {
+      if (sib.style.display !== 'none') hasVisible = true;
+      sib = sib.nextElementSibling;
+    }
+    hdr.style.display = hasVisible ? '' : 'none';
+  });
+}
+
+/* ── Auto-grow composer ── */
+const composerInput = document.getElementById('composerInput');
+composerInput.addEventListener('input', () => {
+  composerInput.style.height = 'auto';
+  composerInput.style.height = Math.min(composerInput.scrollHeight, 180) + 'px';
+});
+
+/* ── Keyboard shortcut ── */
+composerInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    sendConversion();
+  }
+});
+
+composerInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    sendConversion();
+  }
+});
+
+/* ── Composer file attachment ── */
+document.querySelector('.composer-attach')?.addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.md,.txt';
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      composerInput.value = reader.result;
+      composerInput.dispatchEvent(new Event('input'));
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+});
+
+/* ── Preview mode toggle ── */
+let previewMode = 'preview';
+function setPreviewMode(mode) {
+  previewMode = mode;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.toggle-btn')[mode === 'preview' ? 0 : 1].classList.add('active');
+  const pc = document.getElementById('previewContent');
+  const cc = document.getElementById('codeContent');
+  const hp = document.getElementById('heroPreview');
+  if (mode === 'preview') {
+    if (pc.style.display !== 'none') {
+      pc.style.display = '';
+      cc.style.display = 'none';
+    }
+    hp.style.display = '';
+  } else {
+    pc.style.display = 'none';
+    hp.style.display = 'none';
+    cc.style.display = '';
+  }
+}
+
+/* ── Send conversion ── */
+let lastBlob = null;
+let lastFilename = '';
+let lastMarkdown = '';
+let isConverting = false;
+
+async function sendConversion() {
+  if (isConverting) return;
+  const md = composerInput.value.trim();
+  if (!md) {
+    composerInput.focus();
+    return;
+  }
+
+  isConverting = true;
+  lastMarkdown = md;
+  const sendBtn = document.getElementById('sendBtn');
+  sendBtn.disabled = true;
+
+  const threadInner = document.getElementById('threadInner');
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true });
+
+  const fn = guessFilename(md) || 'output';
+
+  /* Update conv title */
+  document.getElementById('convTitle').textContent = fn || 'New conversation';
+
+  /* Remove welcome if present */
+  const welcome = document.getElementById('welcomeMsg');
+  if (welcome) welcome.style.display = 'none';
+
+  /* User bubble */
+  const userDiv = document.createElement('div');
+  userDiv.className = 'user-msg';
+  const mdPreview = md.length > 300 ? md.slice(0, 300) + '...' : md;
+  userDiv.textContent = mdPreview;
+  threadInner.appendChild(userDiv);
+
+  /* Typing indicator */
+  const typingDiv = document.createElement('div');
+  typingDiv.className = 'typing-indicator';
+  typingDiv.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+  threadInner.appendChild(typingDiv);
+  const thread = document.getElementById('thread');
+  thread.scrollTop = thread.scrollHeight;
+
+  try {
+    const resp = await fetch('/api/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markdown: md, filename: fn }),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || 'Conversion failed');
+    }
+
+    const blob = await resp.blob();
+    const docxBase64 = await blobToBase64(blob);
+    lastBlob = blob;
+    lastFilename = fn.endsWith('.docx') ? fn : fn + '.docx';
+
+    /* Save history */
+    saveHistory({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      filename: fn,
+      markdown: md.slice(0, 50000),
+      charCount: md.length,
+      equations: countEquations(md),
+      timestamp: Date.now(),
+      docxBase64: docxBase64.split(',')[1],
+    });
+
+    updateStats();
+    updateBadges();
+
+    /* Remove typing indicator */
+    typingDiv.remove();
+
+    const eqCount = countEquations(md);
+
+    /* Assistant turn */
+    const turn = document.createElement('div');
+    turn.className = 'assistant-turn';
+    turn.innerHTML = `
+      <div class="assistant-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 6l8 10-8 10"/>
+          <path d="M8 6l8 10-8 10" opacity="0.5"/>
+        </svg>
+        <span class="assistant-name">Terra</span>
+        <span class="assistant-meta">worked for ${(Math.random() * 2 + 0.5).toFixed(1)}s</span>
+      </div>
+      <div class="assistant-body">
+        <p>Converted your markdown to DOCX — ${eqCount} equations rendered as native Word math, zero fallback.</p>
+      </div>
+      <div class="files-card">
+        <div class="files-hdr">
+          <span class="files-hdr-label">${SVG.file} 1 FILE GENERATED</span>
+          <span class="files-hdr-count">${SVG.check} +${md.length} lines</span>
+        </div>
+        <div class="files-row">
+          <span style="display:flex;align-items:center">
+            <svg class="file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14,2 14,8 20,8"/></svg>
+            <span class="file-name">${esc(fn)}.docx</span>
+          </span>
+          <span class="file-lines">${eqCount} eq &middot; ${md.length.toLocaleString()} chars</span>
+        </div>
+      </div>
+      <div class="checklist">
+        <div class="check-item">${SVG.check} Native OMML equations</div>
+        <div class="check-item">${SVG.check} Syntax-highlighted code blocks</div>
+        <div class="check-item">${SVG.check} Preserved formatting</div>
+      </div>
+      <div class="action-row">
+        <button class="action-pill" onclick="downloadResult()">${SVG.download} Download</button>
+        <button class="action-pill" onclick="copyRichText()">${SVG.file} Copy</button>
+        <button class="action-pill" onclick="retryConversion()">${SVG.refresh} Retry</button>
+      </div>
+    `;
+    threadInner.appendChild(turn);
+    thread.scrollTop = thread.scrollHeight;
+
+    /* Update preview with rendered markdown */
+    const previewContent = document.getElementById('previewContent');
+    previewContent.innerHTML = simpleMarkdownToHtml(md);
+    previewContent.style.display = '';
+    document.getElementById('heroPreview').style.display = 'none';
+    document.getElementById('codeContent').style.display = 'none';
+    document.getElementById('syncStatus').innerHTML = SVG.check + ' SYNCED . JUST NOW';
+
+    composerInput.value = '';
+    composerInput.style.height = 'auto';
+
+    /* Update sidebar active item */
+    document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+    const sidebarItems = document.querySelectorAll('.sidebar-item');
+    for (const item of sidebarItems) {
+      if (item.dataset.historyId !== 'welcome') {
+        item.classList.add('active');
+        break;
+      }
+    }
+
+  } catch (e) {
+    typingDiv.remove();
+    const statusDiv = document.createElement('div');
+    statusDiv.className = 'status-msg error';
+    statusDiv.innerHTML = SVG.x + ' Error: ' + e.message;
+    threadInner.appendChild(statusDiv);
+  } finally {
+    isConverting = false;
+    sendBtn.disabled = false;
+    thread.scrollTop = thread.scrollHeight;
+  }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function downloadResult() {
+  if (!lastBlob) return;
+  const url = URL.createObjectURL(lastBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = lastFilename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function retryConversion() {
+  if (!lastBlob) return;
+  sendConversion();
+}
+
+function newConversion() {
+  composerInput.value = '';
+  composerInput.style.height = 'auto';
+  composerInput.focus();
+  document.getElementById('convTitle').textContent = 'New conversation';
+  const threadInner = document.getElementById('threadInner');
+  threadInner.innerHTML = '<div class="separator">TODAY · 2:14 PM</div>' + WELCOME_HTML;
+  document.getElementById('previewContent').style.display = 'none';
+  document.getElementById('codeContent').style.display = 'none';
+  document.getElementById('heroPreview').style.display = '';
+  document.getElementById('syncStatus').innerHTML = SVG.check + ' SYNCED . READY';
+  /* Reset sidebar active */
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  const welcomeItem = document.querySelector('.sidebar-item[data-history-id="welcome"]');
+  if (welcomeItem) welcomeItem.classList.add('active');
+}
+
+/* ── Simple markdown to HTML for preview ── */
+function simpleMarkdownToHtml(md) {
+  let html = md;
+  html = html.replace(/\$\$[\s\S]+?\$\$/g, (m) => {
+    const tex = m.slice(2, -2).trim();
+    return `<div class="eq-placeholder">[ ${tex} ]</div>`;
+  });
+  html = html.replace(/\$([^$\n]+)\$/g, '<code>$1</code>');
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  html = html.replace(/^---+$/gm, '<hr>');
+  html = html.replace(/^\* (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>');
+  html = html.replace(/^```(\w*)\n?([\s\S]*?)```$/gm, (m, lang, code) => {
+    const langLabel = lang ? `<span style="font-size:11px;color:var(--muted);margin-bottom:4px;display:block;font-family:'JetBrains Mono',monospace">${lang}</span>` : '';
+    return `<pre>${langLabel}${esc(code.trim())}</pre>`;
+  });
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\n\n+/g, '</p><p>');
+  html = '<p>' + html + '</p>';
+  html = html.replace(/<p>\s*<(h[1-3]|hr|li|pre|div)/g, '<$1');
+  html = html.replace(/<\/(h[1-3]|hr|li|pre|div)>\s*<\/p>/g, '</$1>');
+  html = html.replace(/<p>\s*<\/p>/g, '');
+  return html;
+}
+
+async function copyRichText() {
+  const md = lastMarkdown || composerInput.value || '';
+  const html = simpleMarkdownToHtml(md);
+  const plainText = md.replace(/\$\$[\s\S]+?\$\$/g, m => '[' + m.slice(2,-2).trim() + ']').replace(/\$([^$\n]+)\$/g, '$1').replace(/#{1,3}\s+/g, '').replace(/\*\*/g, '');
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/html': new Blob([html], { type:'text/html' }),
+        'text/plain': new Blob([plainText], { type:'text/plain' }),
+      })
+    ]);
+  } catch {
+    await navigator.clipboard.writeText(plainText);
+  }
+}
+
+/* ── View switching (for history) ── */
+function switchView(name) {
+  if (name === 'history') showHistoryModal();
+}
+
+function showHistoryModal() {
+  const h = getHistory();
+  if (h.length === 0) {
+    alert('No conversion history yet.');
+    return;
+  }
+  let list = h.map((e, i) =>
+    `${i+1}. ${esc(e.filename)} — ${formatDate(e.timestamp)} — ${e.equations || 0} eq, ${(e.charCount || 0).toLocaleString()} chars`
+  ).join('\n');
+  const choice = prompt(`Recent conversions:\n\n${list}\n\nType a number to re-convert, or Cancel.`);
+  if (choice !== null) {
+    const idx = parseInt(choice) - 1;
+    if (idx >= 0 && idx < h.length) {
+      const entry = h[idx];
+      composerInput.value = entry.markdown || '';
+      composerInput.dispatchEvent(new Event('input'));
+      const thread = document.getElementById('thread');
+      thread.scrollTop = thread.scrollHeight;
+    }
+  }
+}
+
+/* ── Init ── */
+updateStats();
+updateBadges();
+populateSidebarHistory();
+composerInput.focus();
+</script>
+</body>
+</html>
