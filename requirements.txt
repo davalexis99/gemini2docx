@@ -7,3 +7,4 @@ latex2mathml>=3.77.0
 lxml>=4.9.0
 Pygments>=2.16.0
 python-multipart>=0.0.6
+pytest>=8.0.0
